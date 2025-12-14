@@ -8,9 +8,28 @@ char current_time_name[16];
 int second_hand_length;
 int start_time;
 
+
+static  GPoint arrow_points[] = { 
+  {20, 75}, 
+  {100, 75}, 
+  {100, 65}, 
+  {120, 80}, // Arrow tip 
+  {100, 95}, 
+  {100, 85}, 
+  {20, 85} 
+}; 
+
+static  uint32_t num_arrow_points = ARRAY_LENGTH(arrow_points); 
+static  GPath *s_arrow_path;
+
+
 static void reset_timer () {
   start_time = time(NULL);
 };
+
+static void accel_tap_handler(AccelAxisType axis, int32_t direction) {
+  reset_timer();
+}
 
 static void sweep_hand_update_proc(Layer *layer, GContext *ctx) {
   GRect bounds = layer_get_bounds(layer);
@@ -80,11 +99,24 @@ static void prv_window_load(Window *window) {
   layer_set_update_proc(s_sweep_hand_layer, sweep_hand_update_proc);
   layer_add_child(window_layer, s_sweep_hand_layer);
 
+  // Create the GPath structure once 
+  s_arrow_path = gpath_create((GPathInfo) { 
+    .num_points = num_arrow_points, 
+    .points = arrow_points }); 
+
+  // You might want to translate the path to center it or position it correctly 
+  gpath_move_to_d(s_arrow_path, GPoint(0, 0)); 
+  // Create and set the layer's update proc 
+  Layer *arrow_layer = layer_create(bounds); 
+  layer_set_update_proc(arrow_layer, arrow_update_proc_filled); 
+  layer_add_child(window_layer, arrow_layer);
+
   reset_timer();
 }
 
 static void prv_window_unload(Window *window) {
   text_layer_destroy(s_text_layer);
+  gpath_destroy(s_arrow_path);
 }
 
 static void prv_init(void) {
@@ -98,10 +130,12 @@ static void prv_init(void) {
   window_stack_push(s_window, animated);
 
   tick_timer_service_subscribe(SECOND_UNIT, handle_second_tick);
+  accel_tap_service_subscribe(accel_tap_handler);
 }
 
 static void prv_deinit(void) {
   tick_timer_service_unsubscribe();
+  accel_tap_service_unsubscribe();
   window_destroy(s_window);
 }
 
